@@ -1,4 +1,4 @@
-import { City, Restaurant, Booking } from '../types';
+import { City, Restaurant, Booking, UserAccount, RestaurantReview } from '../types';
 
 export const CITIES: City[] = [
   { id: 'mumbai', name: 'Mumbai', country: 'Maharashtra, India', restaurantCount: 6 },
@@ -1219,10 +1219,47 @@ export const RESTAURANTS: Restaurant[] = [
   }
 ];
 
+export const DEFAULT_USERS: UserAccount[] = [
+  {
+    id: 'user-aarav',
+    name: 'Aarav Sharma',
+    email: 'aarav.sharma@mumbaifoodie.in',
+    phone: '+91 98200 12345',
+    city: 'Mumbai',
+    dietary: ['Pure Vegetarian', 'Window Seating'],
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+    membershipLevel: 'Gourmet Club VIP',
+    createdAt: '2026-01-15T10:00:00.000Z',
+  },
+  {
+    id: 'user-priya',
+    name: 'Priya Patel',
+    email: 'priya.patel@delhibites.in',
+    phone: '+91 98110 54321',
+    city: 'Delhi NCR',
+    dietary: ['Jain Friendly Options', 'Non-Alcoholic'],
+    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=300&q=80',
+    membershipLevel: 'Epicurean Member',
+    createdAt: '2026-02-20T12:00:00.000Z',
+  },
+  {
+    id: 'user-vikram',
+    name: 'Vikram Sen',
+    email: 'vikram.sen@bangalorebrew.in',
+    phone: '+91 98450 67890',
+    city: 'Bengaluru',
+    dietary: ['Outdoor Terrace', 'Craft Beer Lover'],
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+    membershipLevel: 'Culinary Connoisseur',
+    createdAt: '2026-03-10T14:30:00.000Z',
+  }
+];
+
 export const INITIAL_BOOKINGS: Booking[] = [
   {
     id: 'bmt-10821',
     referenceNumber: '#BMT-10821',
+    userId: 'user-aarav',
     restaurantId: 'the-bombay-canteen',
     restaurantName: 'The Bombay Canteen',
     restaurantImage: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80',
@@ -1231,11 +1268,80 @@ export const INITIAL_BOOKINGS: Booking[] = [
     date: '2026-10-24',
     time: '19:30',
     guests: 4,
+    seatingPreference: 'Outdoor Garden Terrace',
     dinerName: 'Aarav Sharma',
     dinerPhone: '+91 98200 12345',
-    dinerEmail: 'aarav.sharma@example.com',
-    specialRequests: 'Outdoor verandah table if possible',
+    dinerEmail: 'aarav.sharma@mumbaifoodie.in',
+    specialRequests: 'Outdoor verandah table for anniversary celebration',
     createdAt: new Date().toISOString(),
     status: 'confirmed'
+  },
+  {
+    id: 'bmt-20419',
+    referenceNumber: '#BMT-20419',
+    userId: 'user-aarav',
+    restaurantId: 'trishna-mumbai',
+    restaurantName: 'Trishna',
+    restaurantImage: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
+    restaurantAddress: '7, Sai Baba Marg, Kala Ghoda, Fort, Mumbai',
+    restaurantCuisine: 'Coastal Mangalorean & Seafood',
+    date: '2026-09-15',
+    time: '20:00',
+    guests: 2,
+    seatingPreference: 'Indoor Dining',
+    dinerName: 'Aarav Sharma',
+    dinerPhone: '+91 98200 12345',
+    dinerEmail: 'aarav.sharma@mumbaifoodie.in',
+    specialRequests: 'Butter Pepper Garlic Crab recommendation',
+    createdAt: '2026-08-20T11:00:00.000Z',
+    status: 'completed'
   }
 ];
+
+export const INITIAL_REVIEWS: RestaurantReview[] = [
+  {
+    id: 'rev-1',
+    restaurantId: 'the-bombay-canteen',
+    userId: 'user-aarav',
+    userName: 'Aarav Sharma',
+    userAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+    rating: 5,
+    comment: 'The eggs Kejriwal and Canteen cocktails are world-class! Seamless hostess table check-in with BookMyTable.',
+    date: '2026-08-22',
+    visitType: 'Dinner',
+  },
+  {
+    id: 'rev-2',
+    restaurantId: 'the-bombay-canteen',
+    userId: 'user-priya',
+    userName: 'Priya Patel',
+    userAvatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=300&q=80',
+    rating: 5,
+    comment: 'Exceptional hospitality. The seasonal tasting menu blew us away. Highly recommend reserving in advance!',
+    date: '2026-08-18',
+    visitType: 'Celebration',
+  },
+  {
+    id: 'rev-3',
+    restaurantId: 'bukhara-delhi',
+    userId: 'user-priya',
+    userName: 'Priya Patel',
+    userAvatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=300&q=80',
+    rating: 5,
+    comment: 'The Dal Bukhara slow cooked for 18 hours with Sikandari Raan is pure heritage perfection. Unmatched.',
+    date: '2026-08-10',
+    visitType: 'Dinner',
+  },
+  {
+    id: 'rev-4',
+    restaurantId: 'toit-brewpub-bengaluru',
+    userId: 'user-vikram',
+    userName: 'Vikram Sen',
+    userAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+    rating: 5,
+    comment: 'Tin Man Wit with woodfired sourdough pizza on the breezy balcony is Bengaluru living at its finest.',
+    date: '2026-08-25',
+    visitType: 'Casual',
+  }
+];
+

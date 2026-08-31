@@ -7,53 +7,297 @@ import { BookingScreen } from './components/BookingScreen';
 import { ConfirmationScreen } from './components/ConfirmationScreen';
 import { MyBookingsScreen } from './components/MyBookingsScreen';
 import { ProfileScreen } from './components/ProfileScreen';
-import { INITIAL_BOOKINGS, RESTAURANTS } from './data/restaurants';
-import { ActiveTab, ScreenState, Booking, Restaurant, UserProfile } from './types';
+import { AuthModal } from './components/AuthModal';
+import { EditBookingModal } from './components/EditBookingModal';
+import { ReviewModal } from './components/ReviewModal';
+import { RestaurantDetailModal } from './components/RestaurantDetailModal';
+import {
+  INITIAL_BOOKINGS,
+  DEFAULT_USERS,
+  INITIAL_REVIEWS,
+  RESTAURANTS,
+} from './data/restaurants';
+import {
+  ActiveTab,
+  ScreenState,
+  Booking,
+  Restaurant,
+  UserProfile,
+  UserAccount,
+  RestaurantReview,
+} from './types';
+import { CheckCircle2, Info, X } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('search');
   const [screenState, setScreenState] = useState<ScreenState>({ type: 'city-select' });
-  const [currentCityId, setCurrentCityId] = useState<string>('london');
-  
-  // Bookings state with local storage persistence
+  const [currentCityId, setCurrentCityId] = useState<string>('mumbai');
+
+  // Toast Notification state
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' } | null>(
+    null
+  );
+
+  const showToast = (text: string, type: 'success' | 'info' = 'success') => {
+    setToastMessage({ text, type });
+    setTimeout(() => {
+      setToastMessage((current) => (current?.text === text ? null : current));
+    }, 3500);
+  };
+
+  // ==========================================
+  // AUTHENTICATION STATE & PERSISTENCE
+  // ==========================================
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
+    try {
+      const saved = localStorage.getItem('bmt_active_user');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch {}
+    // Default logged in as Aarav Sharma for immediate rich demo experience
+    return DEFAULT_USERS[0];
+  });
+
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
+
+  useEffect(() => {
+    try {
+      if (currentUser) {
+        localStorage.setItem('bmt_active_user', JSON.stringify(currentUser));
+      } else {
+        localStorage.removeItem('bmt_active_user');
+      }
+    } catch {}
+  }, [currentUser]);
+
+  const handleLoginSuccess = (user: UserAccount) => {
+    setCurrentUser(user);
+    setUserProfile({
+      name: user.name,
+      phone: user.phone,
+      email: user.email,
+      dietary: user.dietary,
+    });
+    showToast(`Signed in as ${user.name}`);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    showToast('Signed out of BookMyTable', 'info');
+  };
+
+  const handleOpenAuth = (mode: 'login' | 'signup' = 'login') => {
+    setAuthModalMode(mode);
+    setIsAuthModalOpen(true);
+  };
+
+  // ==========================================
+  // CORE ENTITY CRUD: BOOKINGS STATE & PERSISTENCE
+  // ==========================================
   const [bookings, setBookings] = useState<Booking[]>(() => {
     try {
       const saved = localStorage.getItem('bmt_bookings');
       if (saved) {
         return JSON.parse(saved);
       }
-    } catch {
-      // fallback
-    }
+    } catch {}
     return INITIAL_BOOKINGS;
   });
 
-  // User Profile state with local storage persistence
+  useEffect(() => {
+    try {
+      localStorage.setItem('bmt_bookings', JSON.stringify(bookings));
+    } catch {}
+  }, [bookings]);
+
+  // Modal for Updating / Rescheduling a Booking (CRUD: Update)
+  const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+
+  // CREATE Booking
+  const handleBookingSuccess = (newBooking: Booking) => {
+    const bookingWithUser: Booking = {
+      ...newBooking,
+      userId: currentUser?.id || 'guest',
+    };
+    setBookings((prev) => [bookingWithUser, ...prev]);
+    setScreenState({
+      type: 'booking-confirmed',
+      booking: bookingWithUser,
+    });
+    showToast(`Reservation confirmed at ${newBooking.restaurantName}! Ref: ${newBooking.referenceNumber}`);
+  };
+
+  // UPDATE Booking
+  const handleSaveUpdatedBooking = (updatedBooking: Booking) => {
+    setBookings((prev) =>
+      prev.map((b) => (b.id === updatedBooking.id ? updatedBooking : b))
+    );
+    showToast(`Reservation rescheduled for ${updatedBooking.date} at ${updatedBooking.time}!`);
+  };
+
+  // DELETE Booking (Cancel: Soft-delete / status update)
+  const handleCancelBooking = (bookingId: string) => {
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
+    );
+    showToast('Reservation cancelled. Table released to live queue.', 'info');
+  };
+
+  // DELETE Booking (Permanent remove from history)
+  const handleDeleteBooking = (bookingId: string) => {
+    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    showToast('Reservation removed from history.', 'info');
+  };
+
+  // ==========================================
+  // REVIEWS STATE & CRUD
+  // ==========================================
+  const [reviews, setReviews] = useState<RestaurantReview[]>(() => {
+    try {
+      const saved = localStorage.getItem('bmt_reviews');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch {}
+    return INITIAL_REVIEWS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bmt_reviews', JSON.stringify(reviews));
+    } catch {}
+  }, [reviews]);
+
+  const [reviewModalState, setReviewModalState] = useState<{
+    isOpen: boolean;
+    restaurantId: string;
+    restaurantName: string;
+    existingReview?: RestaurantReview | null;
+  }>({
+    isOpen: false,
+    restaurantId: '',
+    restaurantName: '',
+    existingReview: null,
+  });
+
+  const handleOpenReviewModal = (restaurant: Restaurant, existingReview?: RestaurantReview) => {
+    if (!currentUser) {
+      handleOpenAuth('login');
+      return;
+    }
+    setReviewModalState({
+      isOpen: true,
+      restaurantId: restaurant.id,
+      restaurantName: restaurant.name,
+      existingReview: existingReview || null,
+    });
+  };
+
+  const handleOpenReviewForBooking = (booking: Booking) => {
+    const r = RESTAURANTS.find((item) => item.id === booking.restaurantId) || {
+      id: booking.restaurantId,
+      name: booking.restaurantName,
+    };
+    const existing = reviews.find(
+      (rev) => rev.restaurantId === booking.restaurantId && rev.userId === currentUser?.id
+    );
+    if (!currentUser) {
+      handleOpenAuth('login');
+      return;
+    }
+    setReviewModalState({
+      isOpen: true,
+      restaurantId: booking.restaurantId,
+      restaurantName: booking.restaurantName,
+      existingReview: existing || null,
+    });
+  };
+
+  const handleSaveReview = (review: RestaurantReview) => {
+    setReviews((prev) => {
+      const exists = prev.some((r) => r.id === review.id);
+      if (exists) {
+        return prev.map((r) => (r.id === review.id ? review : r));
+      }
+      return [review, ...prev];
+    });
+    showToast('Review and rating published successfully!');
+  };
+
+  const handleDeleteReview = (reviewId: string) => {
+    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    showToast('Review removed.', 'info');
+  };
+
+  // ==========================================
+  // RESTAURANT DETAIL MODAL STATE
+  // ==========================================
+  const [selectedDetailRestaurant, setSelectedDetailRestaurant] = useState<Restaurant | null>(null);
+
+  // Saved / Favorite restaurants persistence
+  const [savedRestaurantIds, setSavedRestaurantIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('bmt_saved_restaurants');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return ['the-bombay-canteen'];
+  });
+
+  const handleToggleSaveRestaurant = (restaurantId: string) => {
+    setSavedRestaurantIds((prev) => {
+      const next = prev.includes(restaurantId)
+        ? prev.filter((id) => id !== restaurantId)
+        : [...prev, restaurantId];
+      try {
+        localStorage.setItem('bmt_saved_restaurants', JSON.stringify(next));
+      } catch {}
+      showToast(
+        next.includes(restaurantId)
+          ? 'Saved to your favorite culinary spots!'
+          : 'Removed from saved favorites.',
+        'info'
+      );
+      return next;
+    });
+  };
+
+  // ==========================================
+  // USER PROFILE CONTACT STATE
+  // ==========================================
   const [userProfile, setUserProfile] = useState<UserProfile>(() => {
     try {
       const saved = localStorage.getItem('bmt_user_profile');
       if (saved) {
         return JSON.parse(saved);
       }
-    } catch {
-      // fallback
-    }
+    } catch {}
     return {
-      name: 'Aarav Sharma',
-      phone: '+91 98200 12345',
-      email: 'aarav.sharma@example.com',
-      dietary: ['Pure Vegetarian', 'Window Seating'],
+      name: currentUser?.name || 'Aarav Sharma',
+      phone: currentUser?.phone || '+91 98200 12345',
+      email: currentUser?.email || 'aarav.sharma@mumbaifoodie.in',
+      dietary: currentUser?.dietary || ['Pure Vegetarian', 'Window Seating'],
     };
   });
 
-  // Sync user profile to localStorage
   useEffect(() => {
     try {
       localStorage.setItem('bmt_user_profile', JSON.stringify(userProfile));
     } catch {}
   }, [userProfile]);
 
-  // Dark mode state with persistence & system preference detection
+  const handleUpdateProfile = (profile: UserProfile, updatedAccount?: UserAccount) => {
+    setUserProfile(profile);
+    if (updatedAccount) {
+      setCurrentUser(updatedAccount);
+    }
+    showToast('Profile & reservation contact updated!');
+  };
+
+  // ==========================================
+  // DARK / LIGHT THEME STATE & PERSISTENCE
+  // ==========================================
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('bmt_theme');
@@ -63,13 +307,10 @@ export default function App() {
       if (typeof window !== 'undefined' && window.matchMedia) {
         return window.matchMedia('(prefers-color-scheme: dark)').matches;
       }
-    } catch {
-      // fallback
-    }
+    } catch {}
     return false;
   });
 
-  // Sync dark mode class and data attribute to document element
   useEffect(() => {
     const root = document.documentElement;
     if (isDarkMode) {
@@ -87,14 +328,9 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  // Sync bookings
-  useEffect(() => {
-    try {
-      localStorage.setItem('bmt_bookings', JSON.stringify(bookings));
-    } catch {}
-  }, [bookings]);
-
-  // Navigation handlers
+  // ==========================================
+  // NAVIGATION HANDLERS (CORE BUSINESS FLOW)
+  // ==========================================
   const handleSelectCity = (cityId: string) => {
     setCurrentCityId(cityId);
     setScreenState({ type: 'restaurant-list', cityId });
@@ -106,20 +342,6 @@ export default function App() {
       restaurant,
       initialTime: selectedTime,
     });
-  };
-
-  const handleBookingSuccess = (newBooking: Booking) => {
-    setBookings((prev) => [newBooking, ...prev]);
-    setScreenState({
-      type: 'booking-confirmed',
-      booking: newBooking,
-    });
-  };
-
-  const handleCancelBooking = (bookingId: string) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
-    );
   };
 
   const handleNavigateBack = () => {
@@ -150,13 +372,36 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F9F7F5] dark:bg-[#0F172A] text-[#1A1A1A] dark:text-[#F8FAFC] transition-colors duration-200">
+      {/* Toast Notification Alert */}
+      {toastMessage && (
+        <div className="fixed top-20 right-4 sm:right-6 z-50 animate-bounce">
+          <div className="bg-[#1A1A1A] text-white dark:bg-white dark:text-[#1A1A1A] px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-white/10 dark:border-black/10">
+            {toastMessage.type === 'success' ? (
+              <CheckCircle2 className="w-5 h-5 text-[#6BCB77] shrink-0" />
+            ) : (
+              <Info className="w-5 h-5 text-[#4D96FF] shrink-0" />
+            )}
+            <span className="text-xs font-bold">{toastMessage.text}</span>
+            <button
+              onClick={() => setToastMessage(null)}
+              className="text-white/60 hover:text-white dark:text-black/60 dark:hover:text-black ml-1 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Header */}
       <Header
         screen={screenState}
         activeTab={activeTab}
+        currentUser={currentUser}
         onNavigateBack={handleNavigateBack}
         onSelectTab={handleSelectTab}
         onGoHome={handleGoHome}
+        onOpenAuth={handleOpenAuth}
+        onLogout={handleLogout}
         bookingsCount={activeBookingsCount}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
@@ -168,6 +413,8 @@ export default function App() {
           <MyBookingsScreen
             bookings={bookings}
             onCancelBooking={handleCancelBooking}
+            onDeleteBooking={handleDeleteBooking}
+            onEditBooking={(b) => setEditingBooking(b)}
             onBookNewTable={() => {
               setActiveTab('search');
               setScreenState({ type: 'city-select' });
@@ -176,16 +423,22 @@ export default function App() {
               setActiveTab('search');
               setScreenState({ type: 'booking-confirmed', booking });
             }}
+            onOpenReviewForBooking={handleOpenReviewForBooking}
           />
         ) : activeTab === 'profile' ? (
           <ProfileScreen
+            currentUser={currentUser}
             userProfile={userProfile}
-            onUpdateProfile={setUserProfile}
+            bookingsCount={bookings.length}
+            onUpdateProfile={handleUpdateProfile}
+            onOpenAuth={handleOpenAuth}
+            onSwitchUser={handleLoginSuccess}
+            onLogout={handleLogout}
             isDarkMode={isDarkMode}
             onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
           />
         ) : (
-          /* Search Flow Screens */
+          /* Search & Reservation Flow Screens */
           <>
             {screenState.type === 'city-select' && (
               <CitySelectScreen onSelectCity={handleSelectCity} />
@@ -195,6 +448,7 @@ export default function App() {
               <RestaurantListScreen
                 cityId={screenState.cityId}
                 onSelectRestaurant={handleSelectRestaurant}
+                onViewRestaurantDetails={(r) => setSelectedDetailRestaurant(r)}
                 onBackToCities={() => setScreenState({ type: 'city-select' })}
               />
             )}
@@ -220,12 +474,63 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation Bar */}
       <BottomNav
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         bookingsCount={activeBookingsCount}
       />
+
+      {/* Auth Modal (Sign in / Sign up / Quick profiles) */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setIsAuthModalOpen(false)}
+        onLoginSuccess={handleLoginSuccess}
+      />
+
+      {/* Edit / Reschedule Booking Modal (CRUD: Update) */}
+      {editingBooking && (
+        <EditBookingModal
+          booking={editingBooking}
+          isOpen={true}
+          onClose={() => setEditingBooking(null)}
+          onSave={handleSaveUpdatedBooking}
+        />
+      )}
+
+      {/* Restaurant Review Modal (CRUD: Create / Update / Delete) */}
+      <ReviewModal
+        isOpen={reviewModalState.isOpen}
+        restaurantId={reviewModalState.restaurantId}
+        restaurantName={reviewModalState.restaurantName}
+        existingReview={reviewModalState.existingReview}
+        currentUser={currentUser}
+        onClose={() =>
+          setReviewModalState((prev) => ({ ...prev, isOpen: false }))
+        }
+        onSaveReview={handleSaveReview}
+        onDeleteReview={handleDeleteReview}
+        onRequireAuth={() => handleOpenAuth('login')}
+      />
+
+      {/* Restaurant Detail Modal */}
+      {selectedDetailRestaurant && (
+        <RestaurantDetailModal
+          restaurant={selectedDetailRestaurant}
+          reviews={reviews}
+          currentUser={currentUser}
+          isSaved={savedRestaurantIds.includes(selectedDetailRestaurant.id)}
+          isOpen={true}
+          onClose={() => setSelectedDetailRestaurant(null)}
+          onSelectSlotToBook={(restaurant, slotTime) => {
+            setSelectedDetailRestaurant(null);
+            handleSelectRestaurant(restaurant, slotTime);
+          }}
+          onOpenReviewModal={handleOpenReviewModal}
+          onToggleSave={handleToggleSaveRestaurant}
+        />
+      )}
     </div>
   );
 }

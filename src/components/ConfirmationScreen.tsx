@@ -182,6 +182,13 @@ export const ConfirmationScreen: React.FC<ConfirmationScreenProps> = ({
             </div>
           </div>
 
+          {booking.seatingPreference && (
+            <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-[#4D96FF]/10 text-xs font-extrabold text-[#4D96FF]">
+              <span>Seating:</span>
+              <span>{booking.seatingPreference}</span>
+            </div>
+          )}
+
           {booking.specialRequests && (
             <div className="pt-3 border-t border-[#ECE7E2] dark:border-[#334155] text-xs font-semibold text-[#8A817C] dark:text-[#94A3B8]">
               <span className="font-black text-[#1A1A1A] dark:text-white">Special Notes: </span>

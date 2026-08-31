@@ -18,7 +18,7 @@ import {
   Check,
   RotateCcw,
 } from 'lucide-react';
-import { Restaurant, Booking, UserProfile } from '../types';
+import { Restaurant, Booking, UserProfile, SeatingPreference } from '../types';
 
 interface BookingScreenProps {
   restaurant: Restaurant;
@@ -28,6 +28,14 @@ interface BookingScreenProps {
 }
 
 type TimePeriod = 'all' | 'morning' | 'lunch' | 'dinner' | 'latenight';
+
+const SEATING_OPTIONS: SeatingPreference[] = [
+  'Indoor Dining',
+  'Romantic Window',
+  'Outdoor Garden Terrace',
+  "Chef's Counter",
+  'VIP Private Booth',
+];
 
 // Helper to convert 24h string (HH:MM) to 12h readable string (e.g. 19:30 -> 7:30 PM)
 const formatTo12Hour = (time24: string): string => {
@@ -61,6 +69,7 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
 
   const [date, setDate] = useState(todayStr);
   const [guests, setGuests] = useState<number>(2);
+  const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>('Indoor Dining');
   const [selectedTime, setSelectedTime] = useState<string>(
     initialTime || restaurant.slots.find((s) => s.available)?.time || '19:30'
   );
@@ -166,6 +175,7 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
         date: date,
         time: selectedTime,
         guests: guests,
+        seatingPreference: seatingPreference,
         dinerName: name.trim(),
         dinerPhone: phone.trim(),
         dinerEmail: email.trim() || undefined,
@@ -315,6 +325,32 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({
                     <option value={8}>8+ People (Large Party / Banquet)</option>
                   </select>
                 </div>
+              </div>
+            </div>
+
+            {/* Seating Preference Selector */}
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-bold text-[#8A817C] dark:text-[#94A3B8] uppercase tracking-wider">
+                Seating Area Preference
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {SEATING_OPTIONS.map((seat) => {
+                  const isSelected = seatingPreference === seat;
+                  return (
+                    <button
+                      key={seat}
+                      type="button"
+                      onClick={() => setSeatingPreference(seat)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#4D96FF] text-white border-[#4D96FF] shadow-xs'
+                          : 'bg-[#F9F7F5] dark:bg-[#0F172A] border-[#ECE7E2] dark:border-[#334155] text-[#1A1A1A] dark:text-white hover:border-[#4D96FF]'
+                      }`}
+                    >
+                      {seat}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
