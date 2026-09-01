@@ -13,6 +13,7 @@ Fast, seamless restaurant table booking and reservation discovery across major I
 ### Authentication
 - Dedicated sign-in / sign-up screen — the app is gated, so visitors must authenticate before entering
 - Sign up with name, email, password, phone, home city, and dining preferences
+- After registration, you are taken to the login screen to sign in with your credentials (no auto-login)
 - Log in with email and password
 - Log out (returns to the sign-in screen and persists across page reloads)
 
@@ -121,7 +122,7 @@ Application---BookMyTable/
 
 ## 🔑 Test Credentials
 
-The app opens on a sign-in screen. Because accounts are stored locally in the browser, you can **sign up** with any details, or **log in** with any email and password to enter. To test signup, create a new account with any details — it will be saved to your browser and logged in immediately.
+The app opens on a sign-in screen. To try it out, **sign up** with any details — after registering you'll be taken to the login screen, where you enter the same email and password to sign in. You can also **log in** directly with any email and password to enter.
 
 ---
 
