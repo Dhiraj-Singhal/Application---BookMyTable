@@ -296,45 +296,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
-
-              {/* One-Click Fast Demo Logins */}
-              <div className="pt-4 border-t border-[#ECE7E2] dark:border-[#334155]">
-                <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="w-4 h-4 text-[#FFD93D]" />
-                  <span className="text-xs font-black text-[#1A1A1A] dark:text-white uppercase tracking-wider">
-                    Instant 1-Click Demo Profiles
-                  </span>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {DEFAULT_USERS.map((demo) => (
-                    <button
-                      key={demo.id}
-                      type="button"
-                      onClick={() => handleSelectDemoUser(demo)}
-                      className="w-full p-3 rounded-2xl border border-[#ECE7E2] dark:border-[#334155] bg-[#F9F7F5] dark:bg-[#0F172A] hover:border-[#4D96FF] hover:bg-white dark:hover:bg-[#1E293B] transition-all flex items-center justify-between text-left group cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={demo.avatar}
-                          alt={demo.name}
-                          className="w-10 h-10 rounded-xl object-cover border border-[#ECE7E2] dark:border-[#334155]"
-                        />
-                        <div>
-                          <div className="text-xs font-black text-[#1A1A1A] dark:text-white group-hover:text-[#4D96FF] transition-colors">
-                            {demo.name}
-                          </div>
-                          <div className="text-[11px] text-[#8A817C] dark:text-[#94A3B8] font-semibold">
-                            {demo.city} • {demo.membershipLevel}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-black text-[#4D96FF] bg-[#4D96FF]/10 px-2.5 py-1 rounded-xl group-hover:bg-[#4D96FF] group-hover:text-white transition-all">
-                        Login
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
           ) : (
             /* Sign Up Form */

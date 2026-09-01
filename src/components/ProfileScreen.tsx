@@ -19,7 +19,7 @@ import {
   CalendarCheck,
 } from 'lucide-react';
 import { UserAccount, UserProfile } from '../types';
-import { DEFAULT_USERS, CITIES } from '../data/restaurants';
+import { CITIES } from '../data/restaurants';
 
 interface ProfileScreenProps {
   currentUser: UserAccount | null;
@@ -27,7 +27,6 @@ interface ProfileScreenProps {
   bookingsCount: number;
   onUpdateProfile: (profile: UserProfile, updatedAccount?: UserAccount) => void;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
-  onSwitchUser: (user: UserAccount) => void;
   onLogout: () => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
@@ -39,7 +38,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   bookingsCount,
   onUpdateProfile,
   onOpenAuth,
-  onSwitchUser,
   onLogout,
   isDarkMode,
   onToggleDarkMode,
@@ -186,53 +184,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
         </div>
       )}
-
-      {/* Switch Account / Quick Profiles */}
-      <div className="bg-white dark:bg-[#1E293B] p-6 rounded-[32px] border border-[#ECE7E2] dark:border-[#334155] shadow-xs">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Award className="w-4 h-4 text-[#FFD93D]" />
-            <h3 className="text-xs font-black text-[#1A1A1A] dark:text-white uppercase tracking-wider">
-              Quick Switch Diner Profile
-            </h3>
-          </div>
-          <span className="text-[11px] text-[#8A817C] dark:text-[#94A3B8] font-semibold">
-            One-click switch
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {DEFAULT_USERS.map((user) => {
-            const isCurrent = currentUser?.id === user.id;
-            return (
-              <button
-                key={user.id}
-                type="button"
-                onClick={() => onSwitchUser(user)}
-                className={`p-3 rounded-2xl border transition-all flex items-center gap-2.5 text-left cursor-pointer ${
-                  isCurrent
-                    ? 'bg-[#4D96FF]/10 border-[#4D96FF] ring-2 ring-[#4D96FF]/20'
-                    : 'bg-[#F9F7F5] dark:bg-[#0F172A] border-[#ECE7E2] dark:border-[#334155] hover:border-[#4D96FF]'
-                }`}
-              >
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="w-9 h-9 rounded-xl object-cover"
-                />
-                <div className="min-w-0">
-                  <span className="text-xs font-black text-[#1A1A1A] dark:text-white block truncate">
-                    {user.name}
-                  </span>
-                  <span className="text-[10px] font-bold text-[#8A817C] dark:text-[#94A3B8] block truncate">
-                    {user.city}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Profile Form Settings (CRUD: Update User Profile) */}
       <form onSubmit={handleSave} className="flex flex-col gap-6">

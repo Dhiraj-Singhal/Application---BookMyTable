@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { AuthScreen } from './components/AuthScreen';
 import { CitySelectScreen } from './components/CitySelectScreen';
 import { RestaurantListScreen } from './components/RestaurantListScreen';
 import { BookingScreen } from './components/BookingScreen';
@@ -46,7 +47,7 @@ export default function App() {
   };
 
   // ==========================================
-  // AUTHENTICATION STATE & PERSISTENCE
+  // AUTHENTICATION STATE & INITIAL SCREEN GATE
   // ==========================================
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
     try {
@@ -55,8 +56,8 @@ export default function App() {
         return JSON.parse(saved);
       }
     } catch {}
-    // Default logged in as Aarav Sharma for immediate rich demo experience
-    return DEFAULT_USERS[0];
+    // Initial state is null so user is greeted by the Sign Up / Login screen first
+    return null;
   });
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -80,11 +81,16 @@ export default function App() {
       email: user.email,
       dietary: user.dietary,
     });
-    showToast(`Signed in as ${user.name}`);
+    // Immediately navigate to City Selection upon login
+    setActiveTab('search');
+    setScreenState({ type: 'city-select' });
+    showToast(`Welcome, ${user.name}! Please choose your dining city.`);
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setActiveTab('search');
+    setScreenState({ type: 'city-select' });
     showToast('Signed out of BookMyTable', 'info');
   };
 
@@ -370,6 +376,45 @@ export default function App() {
 
   const activeBookingsCount = bookings.filter((b) => b.status === 'confirmed').length;
 
+  // ==========================================
+  // STEP 1: INITIAL SIGN UP & LOGIN SCREEN GATE
+  // ==========================================
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-[#F9F7F5] dark:bg-[#0F172A] text-[#1A1A1A] dark:text-[#F8FAFC]">
+        {/* Toast Notification Alert */}
+        {toastMessage && (
+          <div className="fixed top-20 right-4 sm:right-6 z-50 animate-bounce">
+            <div className="bg-[#1A1A1A] text-white dark:bg-white dark:text-[#1A1A1A] px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-white/10 dark:border-black/10">
+              {toastMessage.type === 'success' ? (
+                <CheckCircle2 className="w-5 h-5 text-[#6BCB77] shrink-0" />
+              ) : (
+                <Info className="w-5 h-5 text-[#4D96FF] shrink-0" />
+              )}
+              <span className="text-xs font-bold">{toastMessage.text}</span>
+              <button
+                onClick={() => setToastMessage(null)}
+                className="text-white/60 hover:text-white dark:text-black/60 dark:hover:text-black ml-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <AuthScreen
+          onLoginSuccess={handleLoginSuccess}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
+        />
+      </div>
+    );
+  }
+
+  // ==========================================
+  // STEP 2+: AUTHENTICATED USER FLOW
+  // (City Selection -> Restaurants -> 24h Booking -> Confirmation & Bookings)
+  // ==========================================
   return (
     <div className="min-h-screen flex flex-col bg-[#F9F7F5] dark:bg-[#0F172A] text-[#1A1A1A] dark:text-[#F8FAFC] transition-colors duration-200">
       {/* Toast Notification Alert */}
@@ -432,7 +477,6 @@ export default function App() {
             bookingsCount={bookings.length}
             onUpdateProfile={handleUpdateProfile}
             onOpenAuth={handleOpenAuth}
-            onSwitchUser={handleLoginSuccess}
             onLogout={handleLogout}
             isDarkMode={isDarkMode}
             onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
@@ -481,7 +525,7 @@ export default function App() {
         bookingsCount={activeBookingsCount}
       />
 
-      {/* Auth Modal (Sign in / Sign up / Quick profiles) */}
+      {/* Auth Modal (For fast profile switching / profile details) */}
       <AuthModal
         isOpen={isAuthModalOpen}
         initialMode={authModalMode}
