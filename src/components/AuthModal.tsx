@@ -151,20 +151,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       localStorage.setItem('bmt_all_users', JSON.stringify([...all, newUser]));
     } catch {}
 
-    setSuccessMessage(`Account created successfully! Welcome to BookMyTable.`);
-    setTimeout(() => {
-      onLoginSuccess(newUser);
-      onClose();
-    }, 600);
-  };
-
-  const handleSelectDemoUser = (user: UserAccount) => {
+    setLoginEmail(email.toLowerCase().trim());
+    setLoginPassword('');
+    setMode('login');
     setError('');
-    setSuccessMessage(`Logging in as ${user.name}...`);
-    setTimeout(() => {
-      onLoginSuccess(user);
-      onClose();
-    }, 400);
+    setSuccessMessage(`Account created for ${newUser.name}! Please enter your credentials to log in.`);
   };
 
   return (

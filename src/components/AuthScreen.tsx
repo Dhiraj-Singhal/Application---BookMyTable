@@ -173,17 +173,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       );
     } catch {}
 
-    setSuccessMessage(`Account created successfully! Welcome to BookMyTable, ${newUser.name}.`);
-    setTimeout(() => {
-      onLoginSuccess(newUser);
-    }, 600);
-  };
-
-  const handleQuickLogin = (user: UserAccount) => {
-    setSuccessMessage(`Signing in as ${user.name}...`);
-    setTimeout(() => {
-      onLoginSuccess(user);
-    }, 300);
+    // Pre-fill email in login tab, clear password, and switch to login tab
+    setLoginEmail(email.trim());
+    setLoginPassword('');
+    setMode('login');
+    setError('');
+    setSuccessMessage(`Account created successfully for ${newUser.name}! Please enter your login credentials to sign in and choose your city.`);
   };
 
   return (
