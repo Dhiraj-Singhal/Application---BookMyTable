@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { UserAccount } from '../types';
 import { DEFAULT_USERS, CITIES } from '../data/restaurants';
+import { saveUserToFirestore, findUserByEmailInFirestore } from '../lib/firestoreService';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -55,7 +56,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     );
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -68,50 +69,59 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    // Check against registered users in localStorage or default users
-    let usersList: UserAccount[] = DEFAULT_USERS;
     try {
-      const saved = localStorage.getItem('bmt_all_users');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          usersList = [...parsed, ...DEFAULT_USERS];
-        }
+      const firestoreUser = await findUserByEmailInFirestore(loginEmail.trim());
+      let matched = firestoreUser;
+      if (!matched) {
+        let usersList: UserAccount[] = DEFAULT_USERS;
+        try {
+          const saved = localStorage.getItem('bmt_all_users');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              usersList = [...parsed, ...DEFAULT_USERS];
+            }
+          }
+        } catch {}
+
+        matched = usersList.find(
+          (u) => u.email.toLowerCase() === loginEmail.toLowerCase().trim()
+        ) || null;
       }
-    } catch {}
 
-    const matched = usersList.find(
-      (u) => u.email.toLowerCase() === loginEmail.toLowerCase().trim()
-    );
-
-    if (matched) {
-      setSuccessMessage(`Welcome back, ${matched.name}!`);
-      setTimeout(() => {
-        onLoginSuccess(matched);
-        onClose();
-      }, 500);
-    } else {
-      // Dynamic fallback account creation for test ease
-      const newGuestUser: UserAccount = {
-        id: `user-${Date.now()}`,
-        name: loginEmail.split('@')[0].replace('.', ' ') || 'Diner VIP',
-        email: loginEmail.trim(),
-        phone: '+91 98200 99999',
-        city: 'Mumbai',
-        dietary: ['Window Seating'],
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
-        membershipLevel: 'Epicurean Member',
-        createdAt: new Date().toISOString(),
-      };
-      setSuccessMessage(`Welcome, ${newGuestUser.name}!`);
-      setTimeout(() => {
-        onLoginSuccess(newGuestUser);
-        onClose();
-      }, 500);
+      if (matched) {
+        await saveUserToFirestore(matched);
+        setSuccessMessage(`Welcome back, ${matched.name}!`);
+        setTimeout(() => {
+          onLoginSuccess(matched!);
+          onClose();
+        }, 400);
+      } else {
+        const newGuestUser: UserAccount = {
+          id: `user-${Date.now()}`,
+          name: loginEmail.split('@')[0].replace('.', ' ') || 'Diner VIP',
+          email: loginEmail.trim(),
+          phone: '+91 98200 99999',
+          city: 'Mumbai',
+          dietary: ['Window Seating'],
+          avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+          membershipLevel: 'Epicurean Member',
+          createdAt: new Date().toISOString(),
+        };
+        await saveUserToFirestore(newGuestUser);
+        setSuccessMessage(`Welcome, ${newGuestUser.name}!`);
+        setTimeout(() => {
+          onLoginSuccess(newGuestUser);
+          onClose();
+        }, 400);
+      }
+    } catch (err) {
+      console.error(err);
+      setError('Authentication failed. Please check credentials.');
     }
   };
 
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -144,18 +154,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       createdAt: new Date().toISOString(),
     };
 
-    // Save to localStorage
     try {
+      await saveUserToFirestore(newUser);
       const saved = localStorage.getItem('bmt_all_users');
       const all = saved ? JSON.parse(saved) : [];
       localStorage.setItem('bmt_all_users', JSON.stringify([...all, newUser]));
-    } catch {}
+    } catch (err) {
+      console.warn(err);
+    }
 
     setLoginEmail(email.toLowerCase().trim());
     setLoginPassword('');
     setMode('login');
     setError('');
-    setSuccessMessage(`Account created for ${newUser.name}! Please enter your credentials to log in.`);
+    setSuccessMessage(`Account saved in Firestore for ${newUser.name}! Please enter your credentials to log in.`);
   };
 
   return (

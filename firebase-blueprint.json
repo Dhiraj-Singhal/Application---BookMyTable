@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "users": {
+      "title": "User",
+      "description": "Registered diner profile and preferences",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "city": { "type": "string" },
+        "dietary": { "type": "array", "items": { "type": "string" } },
+        "avatar": { "type": "string" },
+        "membershipLevel": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "email", "phone"]
+    },
+    "bookings": {
+      "title": "Booking",
+      "description": "Table reservations made by diners",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "userId": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "restaurantName": { "type": "string" },
+        "restaurantImage": { "type": "string" },
+        "restaurantAddress": { "type": "string" },
+        "restaurantCuisine": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "guests": { "type": "number" },
+        "seatingPreference": { "type": "string" },
+        "dinerName": { "type": "string" },
+        "dinerPhone": { "type": "string" },
+        "dinerEmail": { "type": "string" },
+        "specialRequests": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled", "completed"] }
+      },
+      "required": ["id", "referenceNumber", "restaurantId", "restaurantName", "date", "time", "guests", "dinerName", "dinerPhone", "status"]
+    },
+    "reviews": {
+      "title": "Review",
+      "description": "Diner ratings and food reviews for restaurants",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "date": { "type": "string" },
+        "visitType": { "type": "string" }
+      },
+      "required": ["id", "restaurantId", "userId", "userName", "rating", "comment", "date", "visitType"]
+    },
+    "saved_restaurants": {
+      "title": "SavedRestaurant",
+      "description": "User favorite bookmarked restaurants",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "savedAt": { "type": "string" }
+      },
+      "required": ["userId", "restaurantId"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "securityRules": "allow read, write: if true;"
+    },
+    "bookings": {
+      "securityRules": "allow read, write: if true;"
+    },
+    "reviews": {
+      "securityRules": "allow read, write: if true;"
+    },
+    "saved_restaurants": {
+      "securityRules": "allow read, write: if true;"
+    }
+  }
+}

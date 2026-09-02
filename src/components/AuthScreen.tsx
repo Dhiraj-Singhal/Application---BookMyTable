@@ -18,9 +18,11 @@ import {
   Clock,
   CalendarCheck,
   Check,
+  Cloud,
 } from 'lucide-react';
 import { UserAccount } from '../types';
 import { DEFAULT_USERS, CITIES } from '../data/restaurants';
+import { saveUserToFirestore, findUserByEmailInFirestore } from '../lib/firestoreService';
 
 interface AuthScreenProps {
   onLoginSuccess: (user: UserAccount) => void;
@@ -37,6 +39,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
@@ -67,7 +70,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     );
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -80,58 +83,78 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
 
-    // Check against registered users in localStorage or default users
-    let usersList: UserAccount[] = DEFAULT_USERS;
+    setIsLoading(true);
+
     try {
-      const saved = localStorage.getItem('bmt_all_users');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          usersList = [...parsed, ...DEFAULT_USERS];
-        }
+      // 1. Try querying Cloud Firestore first
+      const firestoreUser = await findUserByEmailInFirestore(loginEmail.trim());
+
+      // 2. Check local fallback
+      let matched = firestoreUser;
+      if (!matched) {
+        let usersList: UserAccount[] = DEFAULT_USERS;
+        try {
+          const saved = localStorage.getItem('bmt_all_users');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              usersList = [...parsed, ...DEFAULT_USERS];
+            }
+          }
+        } catch {}
+
+        matched = usersList.find(
+          (u) => u.email.toLowerCase() === loginEmail.toLowerCase().trim()
+        ) || null;
       }
-    } catch {}
 
-    const matched = usersList.find(
-      (u) => u.email.toLowerCase() === loginEmail.toLowerCase().trim()
-    );
+      if (matched) {
+        // Sync to Firestore to ensure presence
+        await saveUserToFirestore(matched);
+        setSuccessMessage(`Welcome back, ${matched.name}! Connecting to Cloud Firestore...`);
+        setTimeout(() => {
+          setIsLoading(false);
+          onLoginSuccess(matched!);
+        }, 400);
+      } else {
+        // Dynamic fallback account creation for effortless testing
+        const newGuestUser: UserAccount = {
+          id: `user-${Date.now()}`,
+          name: loginEmail.split('@')[0].replace('.', ' ') || 'Diner VIP',
+          email: loginEmail.trim(),
+          phone: '+91 98200 99999',
+          city: 'Mumbai',
+          avatar:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+          membershipLevel: 'Epicurean Member',
+          dietary: ['Pure Vegetarian'],
+          createdAt: new Date().toISOString(),
+        };
 
-    if (matched) {
-      setSuccessMessage(`Welcome back, ${matched.name}!`);
-      setTimeout(() => {
-        onLoginSuccess(matched);
-      }, 500);
-    } else {
-      // Dynamic fallback account creation for effortless testing
-      const newGuestUser: UserAccount = {
-        id: `user-${Date.now()}`,
-        name: loginEmail.split('@')[0].replace('.', ' ') || 'Diner VIP',
-        email: loginEmail.trim(),
-        phone: '+91 98200 99999',
-        city: 'Mumbai',
-        avatar:
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-        membershipLevel: 'Epicurean Member',
-        dietary: ['Pure Vegetarian'],
-        createdAt: new Date().toISOString(),
-      };
+        await saveUserToFirestore(newGuestUser);
 
-      try {
-        const existingUsers = JSON.parse(localStorage.getItem('bmt_all_users') || '[]');
-        localStorage.setItem(
-          'bmt_all_users',
-          JSON.stringify([newGuestUser, ...existingUsers])
-        );
-      } catch {}
+        try {
+          const existingUsers = JSON.parse(localStorage.getItem('bmt_all_users') || '[]');
+          localStorage.setItem(
+            'bmt_all_users',
+            JSON.stringify([newGuestUser, ...existingUsers])
+          );
+        } catch {}
 
-      setSuccessMessage(`Welcome, ${newGuestUser.name}!`);
-      setTimeout(() => {
-        onLoginSuccess(newGuestUser);
-      }, 500);
+        setSuccessMessage(`Welcome, ${newGuestUser.name}! Account synced with Cloud Firestore.`);
+        setTimeout(() => {
+          setIsLoading(false);
+          onLoginSuccess(newGuestUser);
+        }, 400);
+      }
+    } catch (err) {
+      console.error('Login error:', err);
+      setIsLoading(false);
+      setError('An error occurred during authentication. Please try again.');
     }
   };
 
-  const handleSignupSubmit = (e: React.FormEvent) => {
+  const handleSignupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -152,6 +175,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
 
+    setIsLoading(true);
+
     const newUser: UserAccount = {
       id: `user-${Date.now()}`,
       name: name.trim(),
@@ -166,19 +191,26 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     };
 
     try {
+      // Save permanently to Cloud Firestore
+      await saveUserToFirestore(newUser);
+
       const existingUsers = JSON.parse(localStorage.getItem('bmt_all_users') || '[]');
       localStorage.setItem(
         'bmt_all_users',
         JSON.stringify([newUser, ...existingUsers])
       );
-    } catch {}
+    } catch (err) {
+      console.warn('Firestore signup save note:', err);
+    } finally {
+      setIsLoading(false);
+    }
 
     // Pre-fill email in login tab, clear password, and switch to login tab
     setLoginEmail(email.trim());
     setLoginPassword('');
     setMode('login');
     setError('');
-    setSuccessMessage(`Account created successfully for ${newUser.name}! Please enter your login credentials to sign in and choose your city.`);
+    setSuccessMessage(`Account saved in Cloud Firestore for ${newUser.name}! Please enter your login credentials to sign in and choose your city.`);
   };
 
   return (

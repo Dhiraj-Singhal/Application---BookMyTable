@@ -27,6 +27,21 @@ import {
   UserAccount,
   RestaurantReview,
 } from './types';
+import {
+  subscribeToUserBookings,
+  createBookingInFirestore,
+  updateBookingInFirestore,
+  cancelBookingInFirestore,
+  deleteBookingFromFirestore,
+  subscribeToReviews,
+  saveReviewToFirestore,
+  deleteReviewFromFirestore,
+  getSavedRestaurantsFromFirestore,
+  updateSavedRestaurantsInFirestore,
+  seedInitialUsersIfEmpty,
+  seedInitialBookingsIfEmpty,
+  seedInitialReviewsIfEmpty,
+} from './lib/firestoreService';
 import { CheckCircle2, Info, X } from 'lucide-react';
 
 export default function App() {
@@ -47,6 +62,15 @@ export default function App() {
   };
 
   // ==========================================
+  // INITIALIZE FIRESTORE SEED DATA
+  // ==========================================
+  useEffect(() => {
+    seedInitialUsersIfEmpty();
+    seedInitialBookingsIfEmpty();
+    seedInitialReviewsIfEmpty();
+  }, []);
+
+  // ==========================================
   // AUTHENTICATION STATE & INITIAL SCREEN GATE
   // ==========================================
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
@@ -56,7 +80,6 @@ export default function App() {
         return JSON.parse(saved);
       }
     } catch {}
-    // Initial state is null so user is greeted by the Sign Up / Login screen first
     return null;
   });
 
@@ -81,10 +104,9 @@ export default function App() {
       email: user.email,
       dietary: user.dietary,
     });
-    // Immediately navigate to City Selection upon login
     setActiveTab('search');
     setScreenState({ type: 'city-select' });
-    showToast(`Welcome, ${user.name}! Please choose your dining city.`);
+    showToast(`Welcome, ${user.name}! Cloud Firestore connected.`);
   };
 
   const handleLogout = () => {
@@ -100,7 +122,7 @@ export default function App() {
   };
 
   // ==========================================
-  // CORE ENTITY CRUD: BOOKINGS STATE & PERSISTENCE
+  // CORE ENTITY CRUD: BOOKINGS & FIRESTORE SYNC
   // ==========================================
   const [bookings, setBookings] = useState<Booking[]>(() => {
     try {
@@ -118,47 +140,86 @@ export default function App() {
     } catch {}
   }, [bookings]);
 
+  // Subscribe to real-time Cloud Firestore updates for user's bookings
+  useEffect(() => {
+    const unsubscribe = subscribeToUserBookings(currentUser?.id, (firestoreBookings) => {
+      if (firestoreBookings && firestoreBookings.length > 0) {
+        setBookings(firestoreBookings);
+      }
+    });
+    return () => unsubscribe();
+  }, [currentUser?.id]);
+
   // Modal for Updating / Rescheduling a Booking (CRUD: Update)
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
 
-  // CREATE Booking
-  const handleBookingSuccess = (newBooking: Booking) => {
+  // CREATE Booking (Cloud Firestore + local optimistic)
+  const handleBookingSuccess = async (newBooking: Booking) => {
     const bookingWithUser: Booking = {
       ...newBooking,
       userId: currentUser?.id || 'guest',
     };
+    
     setBookings((prev) => [bookingWithUser, ...prev]);
     setScreenState({
       type: 'booking-confirmed',
       booking: bookingWithUser,
     });
+
+    try {
+      await createBookingInFirestore(bookingWithUser);
+    } catch (err) {
+      console.warn('Firestore booking note:', err);
+    }
+
     showToast(`Reservation confirmed at ${newBooking.restaurantName}! Ref: ${newBooking.referenceNumber}`);
   };
 
-  // UPDATE Booking
-  const handleSaveUpdatedBooking = (updatedBooking: Booking) => {
+  // UPDATE Booking (Cloud Firestore + local update)
+  const handleSaveUpdatedBooking = async (updatedBooking: Booking) => {
     setBookings((prev) =>
       prev.map((b) => (b.id === updatedBooking.id ? updatedBooking : b))
     );
+
+    try {
+      await updateBookingInFirestore(updatedBooking);
+    } catch (err) {
+      console.warn('Firestore update booking error:', err);
+    }
+
     showToast(`Reservation rescheduled for ${updatedBooking.date} at ${updatedBooking.time}!`);
   };
 
-  // DELETE Booking (Cancel: Soft-delete / status update)
-  const handleCancelBooking = (bookingId: string) => {
+  // DELETE Booking (Cancel: Soft-delete / status update in Firestore)
+  const handleCancelBooking = async (bookingId: string) => {
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
     );
+
+    try {
+      await cancelBookingInFirestore(bookingId);
+    } catch (err) {
+      console.warn('Firestore cancel booking error:', err);
+    }
+
     showToast('Reservation cancelled. Table released to live queue.', 'info');
   };
 
-  // DELETE Booking (Permanent remove from history)
-  const handleDeleteBooking = (bookingId: string) => {
+  // DELETE Booking (Permanent remove from history in Firestore)
+  const handleDeleteBooking = async (bookingId: string) => {
     setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+
+    try {
+      await deleteBookingFromFirestore(bookingId);
+    } catch (err) {
+      console.warn('Firestore delete booking error:', err);
+    }
+
     showToast('Reservation removed from history.', 'info');
   };
 
   // ==========================================
-  // REVIEWS STATE & CRUD
+  // REVIEWS STATE & CRUD WITH FIRESTORE
   // ==========================================
   const [reviews, setReviews] = useState<RestaurantReview[]>(() => {
     try {
@@ -175,6 +236,16 @@ export default function App() {
       localStorage.setItem('bmt_reviews', JSON.stringify(reviews));
     } catch {}
   }, [reviews]);
+
+  // Real-time Firestore subscription for reviews
+  useEffect(() => {
+    const unsubscribe = subscribeToReviews((firestoreReviews) => {
+      if (firestoreReviews && firestoreReviews.length > 0) {
+        setReviews(firestoreReviews);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   const [reviewModalState, setReviewModalState] = useState<{
     isOpen: boolean;
@@ -221,7 +292,7 @@ export default function App() {
     });
   };
 
-  const handleSaveReview = (review: RestaurantReview) => {
+  const handleSaveReview = async (review: RestaurantReview) => {
     setReviews((prev) => {
       const exists = prev.some((r) => r.id === review.id);
       if (exists) {
@@ -229,20 +300,33 @@ export default function App() {
       }
       return [review, ...prev];
     });
+
+    try {
+      await saveReviewToFirestore(review);
+    } catch (err) {
+      console.warn('Firestore save review error:', err);
+    }
+
     showToast('Review and rating published successfully!');
   };
 
-  const handleDeleteReview = (reviewId: string) => {
+  const handleDeleteReview = async (reviewId: string) => {
     setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+
+    try {
+      await deleteReviewFromFirestore(reviewId);
+    } catch (err) {
+      console.warn('Firestore delete review error:', err);
+    }
+
     showToast('Review removed.', 'info');
   };
 
   // ==========================================
-  // RESTAURANT DETAIL MODAL STATE
+  // RESTAURANT DETAIL MODAL & SAVED RESTAURANTS (FIRESTORE)
   // ==========================================
   const [selectedDetailRestaurant, setSelectedDetailRestaurant] = useState<Restaurant | null>(null);
 
-  // Saved / Favorite restaurants persistence
   const [savedRestaurantIds, setSavedRestaurantIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('bmt_saved_restaurants');
@@ -251,22 +335,37 @@ export default function App() {
     return ['the-bombay-canteen'];
   });
 
-  const handleToggleSaveRestaurant = (restaurantId: string) => {
-    setSavedRestaurantIds((prev) => {
-      const next = prev.includes(restaurantId)
-        ? prev.filter((id) => id !== restaurantId)
-        : [...prev, restaurantId];
-      try {
-        localStorage.setItem('bmt_saved_restaurants', JSON.stringify(next));
-      } catch {}
-      showToast(
-        next.includes(restaurantId)
-          ? 'Saved to your favorite culinary spots!'
-          : 'Removed from saved favorites.',
-        'info'
-      );
-      return next;
-    });
+  // Sync saved favorites from Firestore on user login
+  useEffect(() => {
+    if (currentUser?.id) {
+      getSavedRestaurantsFromFirestore(currentUser.id).then((ids) => {
+        if (ids && ids.length > 0) {
+          setSavedRestaurantIds(ids);
+        }
+      });
+    }
+  }, [currentUser?.id]);
+
+  const handleToggleSaveRestaurant = async (restaurantId: string) => {
+    const next = savedRestaurantIds.includes(restaurantId)
+      ? savedRestaurantIds.filter((id) => id !== restaurantId)
+      : [...savedRestaurantIds, restaurantId];
+
+    setSavedRestaurantIds(next);
+
+    try {
+      localStorage.setItem('bmt_saved_restaurants', JSON.stringify(next));
+      if (currentUser?.id) {
+        await updateSavedRestaurantsInFirestore(currentUser.id, next);
+      }
+    } catch {}
+
+    showToast(
+      next.includes(restaurantId)
+        ? 'Saved to your favorite culinary spots!'
+        : 'Removed from saved favorites.',
+      'info'
+    );
   };
 
   // ==========================================

@@ -17,9 +17,11 @@ import {
   Sparkles,
   Award,
   CalendarCheck,
+  Cloud,
 } from 'lucide-react';
 import { UserAccount, UserProfile } from '../types';
 import { CITIES } from '../data/restaurants';
+import { saveUserToFirestore } from '../lib/firestoreService';
 
 interface ProfileScreenProps {
   currentUser: UserAccount | null;
@@ -79,7 +81,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     setDietary(nextDietary);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const updatedProfile: UserProfile = {
       name: name.trim() || 'Aarav Sharma',
@@ -98,6 +100,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         city: city,
         dietary: dietary,
       };
+
+      try {
+        await saveUserToFirestore(updatedAccount);
+      } catch (err) {
+        console.warn('Firestore user update note:', err);
+      }
     }
 
     onUpdateProfile(updatedProfile, updatedAccount);
